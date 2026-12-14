@@ -37,6 +37,7 @@ final class OnlineMediaService {
     private let processLock = NSLock()
     private var activeProcesses: [String: Process] = [:]
     private var cancelledOperations: Set<String> = []
+    private var startedOperations: Set<String> = []
 
     init(applicationSupportDirectory: URL) {
         toolsDirectory = applicationSupportDirectory.appendingPathComponent("Tools", isDirectory: true)
@@ -157,6 +158,9 @@ final class OnlineMediaService {
         operationID: String,
         progress: @escaping (Progress) -> Void
     ) throws -> Download {
+        processLock.lock()
+        startedOperations.insert(operationID)
+        processLock.unlock()
         defer { finish(operationID: operationID) }
         guard let tool = toolURL() else { throw OnlineMediaError.toolUnavailable }
         let outputDirectory = try Self.defaultOutputDirectory()
@@ -316,8 +320,19 @@ final class OnlineMediaService {
 
     // MARK: - Cancellation
 
+    /// True while this service is downloading the operation.
+    func owns(operationID: String) -> Bool {
+        processLock.lock()
+        defer { processLock.unlock() }
+        return startedOperations.contains(operationID)
+    }
+
     func cancel(operationID: String) -> Bool {
         processLock.lock()
+        guard startedOperations.contains(operationID) else {
+            processLock.unlock()
+            return false
+        }
         cancelledOperations.insert(operationID)
         let process = activeProcesses[operationID]
         processLock.unlock()
@@ -338,6 +353,7 @@ final class OnlineMediaService {
         processLock.lock()
         activeProcesses.removeValue(forKey: operationID)
         cancelledOperations.remove(operationID)
+        startedOperations.remove(operationID)
         processLock.unlock()
     }
 

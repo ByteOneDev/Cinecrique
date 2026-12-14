@@ -106,6 +106,8 @@ jobs:
           if [[ "$STATE" == "published" ]]; then
             echo "::notice::La version $VERSION est déjà publiée : le DMG reste disponible dans les artefacts du workflow."
           elif [[ "$STATE" == "draft" ]]; then
+            # The draft follows the latest build: its tag will be created on this commit.
+            gh release edit "$VERSION" --target "$GITHUB_SHA" --notes-file "$RUNNER_TEMP/notes.md"
             gh release upload "$VERSION" "${FILES[@]}" --clobber
           else
             gh release create "$VERSION" "${FILES[@]}" --draft --target "$GITHUB_SHA" --title "Cinécrique $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

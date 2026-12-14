@@ -1,4 +1,65 @@
-# Audit de sécurité — Cinécrique 1.1.0
+# Audit de sécurité — Cinécrique 1.1.0, complété pour 1.2.0
+
+## Revue complémentaire — Cinécrique 1.2.0 (14 décembre 2026)
+
+La version 1.2.0 ajoute pour la première fois des accès réseau à l’initiative de l’application :
+import de vidéos en ligne (yt-dlp), installation du moteur yt-dlp et mises à jour automatiques. Cette
+revue couvre ces ajouts, reprend les constats ouverts de 1.1.0 et vérifie les dépendances.
+**Méthode** : relecture complète du code ajouté depuis 1.1.0 (Swift et JavaScript), revue de code
+assistée sur l’ensemble du diff, analyse statique ESLint (`no-undef`, règles des hooks), parcours
+automatisé de l’interface dans Chromium, `npm audit`, compilation et `AnalyseCoreChecks` sur macOS
+en intégration continue.
+
+| Réf. | Constat | Sévérité | État |
+|------|---------|----------|------|
+| S-04 | Un projet importé faisait autoriser n’importe quel chemin vidéo du disque | **Moyenne** | **Corrigé** |
+| S-13 | FFmpeg 8.1.2 : vulnérabilités corrigées dans la branche 8.1 | Moyenne | **Corrigé (8.1.4)** |
+| S-14 | Filtre d’adresses locales de l’import en ligne contournable | Faible | **Corrigé** |
+| S-15 | Actions GitHub épinglées par tag, jeton Git persisté dans le dépôt cloné | Faible *(chaîne d’appro.)* | **Corrigé** |
+| S-16 | Moteur yt-dlp authentifié par une empreinte publiée au même endroit | Faible | Accepté, documenté |
+| S-17 | Canal de mise à jour automatique | Informative | Conception validée |
+| S-18 | Migration des médias autorisés rejouable si le registre ne peut être écrit | Faible | **Corrigé** |
+
+**S-04 (corrigé)** — L’import d’un projet `.cinecrique` ou JSON passait chaque `path` par
+`MediaAccessRegistry.approve` avant même la confirmation de l’import : un projet piégé rendait
+lisible par la vue web, via `analyse-media://`, tout fichier du disque portant une extension vidéo.
+Les médias autorisés sont désormais tenus par la coque native dans `Approved Media.json` (`0600`),
+alimenté uniquement quand l’utilisateur ouvre ou dépose un fichier, télécharge une vidéo ou importe un
+projet qui embarque son média. Un chemin absent de ce registre n’est jamais lu : le projet affiche
+« Accès au média à confirmer » et l’utilisateur relie le fichier. Au premier lancement de 1.2.0, les
+projets déjà présents sont repris une seule fois (enregistré aussi dans les préférences, pour qu’un
+registre impossible à écrire ne rejoue jamais cette reprise — S-18).
+
+**S-13 (corrigé)** — FFmpeg passe de 8.1.2 à 8.1.4, dernière version corrective de la branche 8.1.
+L’archive source est épinglée par SHA-256 après vérification de sa signature PGP avec la clé de
+publication FFmpeg (`FCF9 86EA 15E6 E293 A564 4F10 B432 2F04 D676 58D8`).
+
+**S-14 (corrigé)** — Le filtre qui empêche yt-dlp d’interroger des services locaux laissait passer
+`localhost.`, les formes IPv4 courtes ou numériques (`127.1`, `2130706433`, `0x7f.0.0.1`) et les
+adresses IPv6 `::ffff:127.0.0.1`. Ces formes sont refusées côté Swift comme côté JavaScript.
+
+**S-15 (corrigé)** — Les actions du workflow macOS sont à jour et épinglées par empreinte de commit ;
+`actions/checkout` ne laisse plus le jeton dans la configuration Git (`persist-credentials: false`).
+Dependabot surveille npm et les actions chaque semaine.
+
+**S-16 (accepté)** — Le binaire `yt-dlp_macos` est vérifié contre `SHA2-256SUMS` de la même
+publication GitHub : cela garantit l’intégrité du transfert, pas l’authenticité si la publication
+de yt-dlp était elle-même compromise (yt-dlp signe ce fichier en PGP, que macOS ne sait pas vérifier
+sans outil tiers). Atténuations : installation uniquement à la demande, `--ignore-config`,
+`--no-exec`, adresse toujours passée après `--`, fichier produit vérifié dans `~/Movies/Cinécrique`.
+
+**S-17 (conception)** — Une mise à jour n’est installée que si le manifeste porte une signature
+Ed25519 valide pour la clé publique embarquée, si le DMG a exactement la taille et le SHA-256
+signés, si l’application du DMG a le bon identifiant, la bonne version et une signature de code
+valide (même Team ID quand l’application en a un). Sans clé configurée, rien n’est installé.
+
+**Dépendances** — `npm audit` : 0 vulnérabilité. React 19.3.1, Vite 8.4.3, `@vitejs/plugin-react`
+6.3.1, `@phosphor-icons/react` 2.1.10 (dernière). Aucune dépendance Swift externe.
+
+**Restent ouverts** : S-01 (notarisation, nécessite un compte Apple Developer), S-02 (isolation de
+FFmpeg et yt-dlp dans un service sandboxé — chantier d’architecture), S-06 (TOCTOU, faible).
+
+---
 
 **Date** : 14 septembre 2026
 **Périmètre** : coque macOS Swift (`source/macos/`), interface web embarquée (`source/web/`), chaîne de
@@ -32,7 +93,7 @@ de la logique applicative.
 | S-01 | Distribution non notarisée, signature ad hoc par défaut | Élevée *(distribution)* | Ouvert |
 | S-02 | Aucun App Sandbox ni entitlements, FFmpeg exécuté dans le processus principal | Moyenne | Ouvert |
 | S-03 | Injection d’options `unzip` via un nom d’entrée d’archive | Moyenne | **Corrigé dans cet audit** |
-| S-04 | Ré-autorisation automatique des chemins lus depuis l’état persisté | Faible à moyenne | Ouvert |
+| S-04 | Ré-autorisation automatique des chemins lus depuis l’état persisté | Faible à moyenne | **Corrigé en 1.2.0** |
 | S-05 | Dépendances de build vulnérables et mal classées | Moyenne *(chaîne d’appro.)* | **Corrigé** |
 | S-06 | Fenêtre TOCTOU entre la validation d’un fichier et son usage | Faible | Ouvert |
 | S-07 | `.npmrc` pointe vers un cache absolu inexistant | Faible *(hygiène)* | **Corrigé** |
@@ -207,7 +268,10 @@ validation d’entrée exploitable en déni de service ou en confusion de conten
 `NSFileCoordinator`, ce qui supprime définitivement la classe « injection d’argument dans un
 utilitaire en ligne de commande ».
 
-### S-04 — Ré-autorisation automatique des chemins lus depuis l’état persisté · Sévérité faible à moyenne
+### S-04 — Ré-autorisation automatique des chemins lus depuis l’état persisté · Sévérité faible à moyenne · **Corrigé en 1.2.0**
+
+> Corrigé en 1.2.0 par le registre natif des médias autorisés (voir la revue complémentaire en tête
+> de document).
 
 **Localisation** : `NativeBridge.sanitizedPersistedState` et `NativeBridge.restoreMediaRuntime`.
 

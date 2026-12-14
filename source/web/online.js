@@ -89,8 +89,8 @@ export function normalizeOnlineURL(input) {
   }
   if (!["http:", "https:"].includes(url.protocol)) return "";
   if (url.username || url.password) return "";
-  const host = url.hostname.toLowerCase();
-  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) return "";
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "";
   if (/^\[?[0-9a-f:.]+\]?$/i.test(host) && isPrivateAddress(host)) return "";
   const normalized = url.toString();
   return normalized.length <= ONLINE_URL_MAX_LENGTH ? normalized : "";
@@ -98,7 +98,9 @@ export function normalizeOnlineURL(input) {
 
 function isPrivateAddress(host) {
   const bare = host.replace(/^\[|\]$/g, "");
-  if (bare.includes(":")) return bare === "::1" || /^f[cd]/i.test(bare) || /^fe80/i.test(bare);
+  const mapped = bare.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  if (mapped) return isPrivateAddress(mapped[1]);
+  if (bare.includes(":")) return bare === "::" || bare === "::1" || /^f[cd]/i.test(bare) || /^fe80/i.test(bare) || /^::ffff:/i.test(bare);
   const parts = bare.split(".").map(Number);
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
   const [a, b] = parts;

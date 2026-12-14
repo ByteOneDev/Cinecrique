@@ -52,8 +52,30 @@ ligne, relie les plans au scénario et aux notes, et se met à jour tout seul.
   vérifications ; chaque merge sur `main` construit le DMG, le vérifie et le dépose dans une version
   brouillon (avec manifeste signé si le secret `CINECRIQUE_UPDATE_SIGNING_KEY` est configuré).
 
+### Sécurité
+
+- **Médias autorisés tenus par la coque native.** Un chemin venu d’un projet importé ou d’un fichier
+  d’état n’est plus lisible automatiquement : seuls les médias ouverts, déposés, téléchargés ou
+  embarqués par l’utilisateur le sont ; les autres affichent « Accès au média à confirmer ».
+- **FFmpeg 8.1.4**, dernière version corrective de la branche 8.1 (signature PGP vérifiée).
+- Le filtre d’adresses de l’import en ligne refuse aussi `localhost.`, `127.1`, les formes numériques
+  et `::ffff:127.0.0.1`.
+- Actions GitHub épinglées par empreinte de commit, sans jeton persisté ; Dependabot pour npm et les
+  actions.
+- Revue publiée dans [`AUDIT-SECURITE.md`](AUDIT-SECURITE.md).
+
+### Dépendances
+
+- React 19.3.1, Vite 8.4.3, `@vitejs/plugin-react` 6.3.1 ; cible de compilation Safari 16 pour
+  rester compatible avec macOS 13.
+
 ### Corrigé
 
+- « Lier un plan » et « Insérer un plan » utilisaient la position du curseur du projet précédent.
+- Un plan inséré depuis l’emplacement vide au-dessus d’un autre plan arrivait après lui.
+- Les plans intégrés n’étaient pas reconnus dans des notes aux fins de ligne Windows.
+- Coller dans le champ d’adresse remplaçait tout son contenu.
+- Changer d’écran en plein écran laissait ensuite la fenêtre à la taille de l’autre mode.
 - Les raccourcis à une touche (J/K/L, I/O, M…) cessaient de fonctionner après un clic sur un bouton du
   transport, tant que le focus restait sur ce bouton. Seuls Espace et Entrée restent réservés au bouton.
 - Les icônes du menu contextuel des projets étaient poussées vers la droite.

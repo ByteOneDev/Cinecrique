@@ -57,7 +57,10 @@ export function OnlineImportDialog({
           onChange={(event) => setAddress(event.target.value)}
           onPaste={(event) => {
             const pasted = event.clipboardData?.getData("text") || "";
-            if (pasted) {
+            const field = event.currentTarget;
+            const replacesAll = !field.value || (field.selectionStart === 0 && field.selectionEnd === field.value.length);
+            // Trim a pasted address only when it replaces the whole field; otherwise paste normally.
+            if (pasted && replacesAll) {
               event.preventDefault();
               setAddress(pasted.trim());
             }

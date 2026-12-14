@@ -60,3 +60,9 @@ test("exports plans as readable timecoded quotes", () => {
   assert.equal(notesForExport(markdown, markers, (value) => `TC${value}`), "Avant\n> **Plan TC20 → TC25** · Plan déplacé");
   assert.equal(notesForExport(markdown, [], (value) => `TC${value}`), "Avant\n> **Plan TC12.346** · Le regard");
 });
+
+test("recognizes plans in notes written with Windows line endings", () => {
+  const segments = splitNotes(`Avant\r\n${token}\r\nAprès`);
+  assert.deepEqual(segments.map((segment) => segment.type), ["text", "plan", "text"]);
+  assert.equal(composeNotes(segments), `Avant\r\n${token}\r\nAprès`);
+});

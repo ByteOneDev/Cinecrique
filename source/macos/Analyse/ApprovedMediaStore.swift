@@ -3,6 +3,7 @@ import AnalyseCore
 
 /// Persistent counterpart of `MediaAccessRegistry` (see `ApprovedMediaPolicy`).
 final class ApprovedMediaStore {
+    private static let migratedKey = "Cinecrique.ApprovedMediaMigrated"
     private let fileURL: URL
     private let lock = NSLock()
     private var paths: [String]
@@ -20,8 +21,11 @@ final class ApprovedMediaStore {
         } else {
             // First launch of a version with this list: the user's own existing
             // projects are trusted once, then only explicit actions add media.
+            // The migration is recorded in the preferences too, so a list that cannot
+            // be written never makes a later launch trust state.json again.
             paths = []
             migrationPending = !FileManager.default.fileExists(atPath: fileURL.path)
+                && !UserDefaults.standard.bool(forKey: Self.migratedKey)
         }
         index = Set(paths)
     }
@@ -51,6 +55,7 @@ final class ApprovedMediaStore {
         }
         migrationPending = false
         lock.unlock()
+        UserDefaults.standard.set(true, forKey: Self.migratedKey)
         add(urls, force: true)
     }
 

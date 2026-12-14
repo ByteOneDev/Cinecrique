@@ -177,9 +177,15 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
                 respond(identifier: identifier, error: "Opération média invalide.")
                 return
             }
-            let cancelledDownload = onlineMediaService?.cancel(operationID: operationID) ?? false
-            let cancelled = mediaProxyService?.cancel(operationID: operationID) ?? false
-            respond(identifier: identifier, result: ["cancelled": cancelled || cancelledDownload])
+            // An online import is first a download, then a regular media preparation
+            // with the same identifier: only the service that owns it is cancelled.
+            if onlineMediaService?.owns(operationID: operationID) == true {
+                let cancelled = onlineMediaService?.cancel(operationID: operationID) ?? false
+                respond(identifier: identifier, result: ["cancelled": cancelled])
+            } else {
+                let cancelled = mediaProxyService?.cancel(operationID: operationID) ?? false
+                respond(identifier: identifier, result: ["cancelled": cancelled])
+            }
         case "clearMediaProxy":
             clearMediaProxy(payload: payload, identifier: identifier)
         case "openSubtitle":

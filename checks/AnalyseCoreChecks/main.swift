@@ -655,7 +655,8 @@ do {
     // Online import: only public web pages reach yt-dlp, always after `--`.
     try expect(OnlineMediaPolicy.validatedPageURL("https://www.youtube.com/watch?v=abc") != nil, "YouTube page accepted")
     try expect(OnlineMediaPolicy.validatedPageURL("https://archive.org/details/film") != nil, "Internet Archive page accepted")
-    for rejected in ["file:///etc/passwd", "http://localhost:8080/v", "http://192.168.1.2/v", "http://10.0.0.1/", "https://user:pw@site.com/v", "-o /tmp/x", "ftp://a.b/c", "https://a b.com"] {
+    try expect(OnlineMediaPolicy.validatedPageURL("http://93.184.215.14/video") != nil, "public IPv4 page accepted")
+    for rejected in ["http://127.1:8080/", "http://localhost./admin", "http://2130706433/", "http://0x7f.0.0.1/", "http://[::ffff:127.0.0.1]/", "file:///etc/passwd", "http://localhost:8080/v", "http://192.168.1.2/v", "http://10.0.0.1/", "https://user:pw@site.com/v", "-o /tmp/x", "ftp://a.b/c", "https://a b.com"] {
         try expect(OnlineMediaPolicy.validatedPageURL(rejected) == nil, "online URL rejected: \(rejected)")
     }
     let onlineRequest = try OnlineMediaPolicy.request(
