@@ -177,7 +177,7 @@ export function Launcher({
                 <dl>
                   <div><dt>Dernière ouverture</dt><dd>{openedLabel(resume.project.lastOpenedAt)}</dd></div>
                   <div><dt>Analyse</dt><dd>{statsLabel(resumeStats)}</dd></div>
-                  <div><dt>Média</dt><dd>{resume.project.path ? resume.project.mediaMissing ? "Introuvable — à relier" : resume.project.source?.kind === "online" ? `Téléchargé · ${resume.project.source.extractor}` : "Fichier local" : resume.project.id.startsWith("demo-") ? "Démonstration" : "Aucune vidéo associée"}</dd></div>
+                  <div><dt>Média</dt><dd>{resume.project.path ? resume.project.mediaMissing ? resume.project.mediaUnconfirmed ? "Accès à confirmer — à relier" : "Introuvable — à relier" : resume.project.source?.kind === "online" ? `Téléchargé · ${resume.project.source.extractor}` : "Fichier local" : resume.project.id.startsWith("demo-") ? "Démonstration" : "Aucune vidéo associée"}</dd></div>
                 </dl>
                 <button type="button" className="launcher-open" onClick={() => onOpen(resume.project.id)}>Ouvrir le projet <ArrowRight size={16} /></button>
               </div>
@@ -207,7 +207,7 @@ export function Launcher({
                         <em>{openedLabel(project.lastOpenedAt)} · {statsLabel(stats)}</em>
                       </span>
                     </button>
-                    {project.mediaMissing && <span className="launcher-card-badge warning">Média introuvable</span>}
+                    {project.mediaMissing && <span className="launcher-card-badge warning">{project.mediaUnconfirmed ? "Média à relier" : "Média introuvable"}</span>}
                     {!project.mediaMissing && project.source?.kind === "online" && <span className="launcher-card-badge">En ligne</span>}
                     <button
                       type="button"

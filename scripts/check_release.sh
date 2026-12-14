@@ -7,7 +7,7 @@ PLIST="$ROOT_DIR/resources/macos/Info.plist"
 APP="$ROOT_DIR/dist/$APP_NAME.app"
 ZIP="$ROOT_DIR/dist/$APP_NAME.zip"
 MODE="${1:-full}"
-FFMPEG_VERSION="8.1.2"
+FFMPEG_VERSION="8.1.4"
 
 case "$MODE" in
   full|--artifacts-only)

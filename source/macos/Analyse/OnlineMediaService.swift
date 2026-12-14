@@ -289,7 +289,11 @@ final class OnlineMediaService {
         guard let items = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
             return nil
         }
-        let candidates = items.filter { $0.lastPathComponent.hasPrefix(prefix) && $0.pathExtension.lowercased() == "srt" }
+        let candidates = items.filter { url in
+            guard url.lastPathComponent.hasPrefix(prefix), url.pathExtension.lowercased() == "srt" else { return false }
+            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            return values?.isRegularFile == true && values?.isSymbolicLink != true
+        }
         return candidates.first(where: { $0.lastPathComponent.contains(".fr") }) ?? candidates.first
     }
 

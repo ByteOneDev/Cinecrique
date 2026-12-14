@@ -692,6 +692,16 @@ do {
     )
     try expect(OnlineMediaPolicy.readableError(from: "WARNING: x\nERROR: [generic] Unsupported URL: https://a") == "Aucune vidéo reconnue sur cette page.", "readable engine errors")
 
+    // Approved media (S-04): only absolute, bounded paths, deduplicated, most recent kept.
+    let approvedData = try ApprovedMediaPolicy.encode(["/Users/a/film.mkv", "relative.mp4", "/Users/a/b\u{0}.mov"])
+    try expect(ApprovedMediaPolicy.decode(approvedData) == ["/Users/a/film.mkv"], "approved media list keeps only safe absolute paths")
+    try expect(ApprovedMediaPolicy.decode(Data("{\"version\":2,\"paths\":[\"/x.mp4\"]}".utf8)).isEmpty, "unknown approved-media format rejected")
+    let reordered = ApprovedMediaPolicy.appending("/a.mp4", to: ["/a.mp4", "/b.mp4"])
+    try expect(reordered == ["/b.mp4", "/a.mp4"], "re-approved media moves to the most recent position")
+    var crowded: [String] = []
+    for index in 0..<(ApprovedMediaPolicy.maximumEntries + 3) { crowded = ApprovedMediaPolicy.appending("/m\(index).mp4", to: crowded) }
+    try expect(crowded.count == ApprovedMediaPolicy.maximumEntries && crowded.first == "/m3.mp4", "approved media list is bounded")
+
     // Updates: versions, manifest validation and Ed25519 compatibility with the release script.
     try expect(UpdatePolicy.compareVersions("1.10.0", "1.9.9") == 1, "numeric version comparison")
     try expect(UpdatePolicy.compareVersions("v1.2", "1.2.0") == 0, "equivalent versions")

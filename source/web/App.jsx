@@ -1450,6 +1450,8 @@ export function App() {
     setMarkerFilters(emptyFilters());
     if (rawState?._recoveredFromSnapshot) {
       setToast("La sauvegarde principale était corrompue. Le dernier snapshot valide a été restauré.");
+    } else if (nextProject?.mediaUnconfirmed) {
+      setToast("Ce projet désigne un média jamais ouvert dans Cinécrique sur ce Mac : reliez-le pour autoriser sa lecture.");
     } else if (nextProject?.mediaMissing) {
       setToast("Le média de ce projet a été déplacé. Vous pouvez le relier sans perdre l’analyse.");
     } else if (nextProject?.proxyMissing) {
@@ -1734,6 +1736,7 @@ export function App() {
       playbackPath: result.playbackPath || result.path,
       mediaURL: result.mediaURL,
       mediaMissing: false,
+      mediaUnconfirmed: false,
       proxyMissing: false,
       proxyUsed: Boolean(result.proxyUsed),
       proxyMode: result.proxyMode || "",
@@ -1931,6 +1934,7 @@ export function App() {
       playbackPath: result.playbackPath || result.path,
       mediaURL: result.mediaURL,
       mediaMissing: false,
+      mediaUnconfirmed: false,
       proxyMissing: false,
       proxyUsed: Boolean(result.proxyUsed),
       proxyMode: result.proxyMode || "",
@@ -2237,7 +2241,7 @@ export function App() {
     setProjectMenu(null);
     setView("workspace");
     setToast(target.mediaMissing
-      ? "Média introuvable : reliez le fichier pour reprendre la lecture."
+      ? target.mediaUnconfirmed ? "Reliez le média de ce projet pour autoriser sa lecture." : "Média introuvable : reliez le fichier pour reprendre la lecture."
       : target.archived ? `${target.title} restauré et ouvert` : `${target.title} ouvert`);
   }, [activeProject?.id, applyProjectCollection, documentsIncludingActive, projectList]);
 
@@ -3886,7 +3890,9 @@ export function App() {
               {activeProject?.mediaMissing && (
                 <div className="media-missing-banner" role="alert">
                   <FilmStrip size={19} />
-                  <span><strong>Média introuvable</strong>Le fichier a été déplacé ou renommé.</span>
+                  {activeProject.mediaUnconfirmed
+                    ? <span><strong>Accès au média à confirmer</strong>Ce projet désigne un fichier jamais ouvert dans Cinécrique sur ce Mac. Reliez-le pour autoriser sa lecture.</span>
+                    : <span><strong>Média introuvable</strong>Le fichier a été déplacé ou renommé.</span>}
                   <button type="button" onClick={relinkMedia}><FolderOpen size={15} /> Relier</button>
                 </div>
               )}

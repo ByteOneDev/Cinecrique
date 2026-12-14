@@ -18,6 +18,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
     private let mediaProxyService: MediaProxyService?
     private let mediaProxyInitializationError: String?
     private let onlineMediaService: OnlineMediaService?
+    private let approvedMedia: ApprovedMediaStore?
     private let updateService: UpdateService?
     private var automaticUpdateCheckScheduled = false
     private let pendingImportLock = NSLock()
@@ -54,9 +55,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             let supportURL = URL(fileURLWithPath: supportPath, isDirectory: true)
             onlineMediaService = OnlineMediaService(applicationSupportDirectory: supportURL)
             updateService = UpdateService(applicationSupportDirectory: supportURL)
+            approvedMedia = ApprovedMediaStore(directory: supportURL)
         } else {
             onlineMediaService = nil
             updateService = nil
+            approvedMedia = nil
         }
         super.init()
         updateService?.onStateChange = { [weak self] state in
@@ -839,6 +842,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
         completion: @escaping ([String: Any]) -> Void
     ) {
         MediaAccessRegistry.shared.approve(prepared.playbackURL)
+        approvedMedia?.add(originalURL)
         var result: [String: Any] = [
             "cancelled": false,
             "operationId": operationID,
@@ -1007,6 +1011,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             guard sourceURL.path.hasPrefix(rootPrefix) else { throw ProjectImportError.invalidArchive }
             let importedMediaURL = try persistEmbeddedMedia(try Self.validatedVideoURL(sourceURL))
             importedMediaDirectory = importedMediaURL.deletingLastPathComponent()
+            // Media embedded in the archive was copied by Cinécrique itself.
+            approvedMedia?.add(importedMediaURL)
             let activeIdentifier = rawState["activeProjectId"] as? String
             var projects = rawState["projects"] as? [[String: Any]] ?? []
             let targetIndex = projects.firstIndex(where: { ($0["id"] as? String) == activeIdentifier })
@@ -1194,7 +1200,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             }
             do {
                 let loadedState = try stateStore.load()
-                var state = self.restoreMediaRuntime(in: Self.sanitizedPersistedState(loadedState))
+                let sanitized = Self.sanitizedPersistedState(loadedState)
+                if let approvedMedia = self.approvedMedia, approvedMedia.needsMigration {
+                    approvedMedia.completeMigration(with: Self.projectMediaURLs(in: sanitized))
+                }
+                var state = self.restoreMediaRuntime(in: sanitized)
                 if stateStore.recoveredFromSnapshot {
                     state?["_recoveredFromSnapshot"] = true
                 }
@@ -2019,6 +2029,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             safeProject.removeValue(forKey: "proxyMissing")
             safeProject.removeValue(forKey: "proxyUsed")
             safeProject.removeValue(forKey: "proxyMode")
+            safeProject.removeValue(forKey: "mediaUnconfirmed")
 
             guard
                 let path = project["path"] as? String,
@@ -2034,21 +2045,20 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
                 safeProject.removeValue(forKey: "path")
                 return safeProject
             }
+            // Only the path is kept here: access is granted by restoreMediaRuntime,
+            // and only to media the user opened in Cinécrique (S-04).
             safeProject["path"] = candidate.path
-            guard let safeURL = try? validatedVideoURL(candidate) else { return safeProject }
-
-            MediaAccessRegistry.shared.approve(safeURL)
-            safeProject["path"] = safeURL.path
-            if MediaProxyPolicy.directContainers.contains(safeURL.pathExtension.lowercased()) {
-                safeProject["playbackPath"] = safeURL.path
-                safeProject["mediaURL"] = mediaURL(for: safeURL)
-            } else {
-                safeProject["proxyMissing"] = true
-            }
             return safeProject
         }
         dictionary["projects"] = Array(projects)
         return dictionary
+    }
+
+    private static func projectMediaURLs(in state: [String: Any]?) -> [URL] {
+        (state?["projects"] as? [[String: Any]] ?? []).compactMap { project in
+            guard let path = project["path"] as? String, path.utf8.count <= 16_384 else { return nil }
+            return try? validatedVideoURL(URL(fileURLWithPath: path))
+        }
     }
 
     private func restoreMediaRuntime(in state: [String: Any]?) -> [String: Any]? {
@@ -2060,12 +2070,20 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             runtime.removeValue(forKey: "playbackPath")
             runtime.removeValue(forKey: "proxyMissing")
             runtime.removeValue(forKey: "proxyUsed")
+            runtime.removeValue(forKey: "mediaUnconfirmed")
             guard
                 let path = project["path"] as? String,
                 path.utf8.count <= 16_384,
                 let original = try? Self.validatedVideoURL(URL(fileURLWithPath: path))
             else {
                 if project["path"] != nil { runtime["mediaMissing"] = true }
+                return runtime
+            }
+            guard approvedMedia?.contains(original) == true else {
+                // A path coming from an imported project or an edited state file is
+                // never opened without the user picking the file again.
+                runtime["mediaMissing"] = true
+                runtime["mediaUnconfirmed"] = true
                 return runtime
             }
 

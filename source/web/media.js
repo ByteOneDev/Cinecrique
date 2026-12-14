@@ -45,6 +45,7 @@ export function withoutMediaRuntime(project) {
     proxyMissing,
     proxyUsed,
     proxyMode,
+    mediaUnconfirmed,
     ...persisted
   } = project;
   return persisted;
