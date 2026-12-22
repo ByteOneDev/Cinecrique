@@ -320,6 +320,15 @@ final class OnlineMediaService {
 
     // MARK: - Cancellation
 
+    /// Claims the operation as soon as the download is requested, before the
+    /// interface can offer to cancel it, so an immediate cancellation reaches
+    /// yt-dlp instead of the later media preparation.
+    func reserve(operationID: String) {
+        processLock.lock()
+        startedOperations.insert(operationID)
+        processLock.unlock()
+    }
+
     /// True while this service is downloading the operation.
     func owns(operationID: String) -> Bool {
         processLock.lock()

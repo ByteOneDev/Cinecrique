@@ -506,6 +506,9 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
             return
         }
         let sourceName = String((request.url.host ?? "Vidéo en ligne").prefix(200))
+        // Script messages are handled in order: reserving here guarantees that a
+        // cancellation sent right after this command is routed to the download.
+        service.reserve(operationID: operationID)
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
