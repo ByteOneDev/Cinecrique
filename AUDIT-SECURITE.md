@@ -19,6 +19,8 @@ en intégration continue.
 | S-16 | Moteur yt-dlp authentifié par une empreinte publiée au même endroit | Faible | Accepté, documenté |
 | S-17 | Canal de mise à jour automatique | Informative | Conception validée |
 | S-18 | Migration des médias autorisés rejouable si le registre ne peut être écrit | Faible | **Corrigé** |
+| S-19 | Historique de snapshots réduit aux dernières secondes d’édition | Moyenne *(disponibilité des données)* | **Corrigé** |
+| S-20 | Chemin d’affiche TMDB acceptant `..` | Informative | **Corrigé** |
 
 **S-04 (corrigé)** — L’import d’un projet `.cinecrique` ou JSON passait chaque `path` par
 `MediaAccessRegistry.approve` avant même la confirmation de l’import : un projet piégé rendait
@@ -53,8 +55,24 @@ Ed25519 valide pour la clé publique embarquée, si le DMG a exactement la taill
 signés, si l’application du DMG a le bon identifiant, la bonne version et une signature de code
 valide (même Team ID quand l’application en a un). Sans clé configurée, rien n’est installé.
 
-**Dépendances** — `npm audit` : 0 vulnérabilité. React 19.3.1, Vite 8.4.3, `@vitejs/plugin-react`
-6.3.1, `@phosphor-icons/react` 2.1.10 (dernière). Aucune dépendance Swift externe.
+**S-19 (corrigé)** — `AppStateStore` écrivait un snapshot à chaque sauvegarde automatique, soit après
+chaque pause d’édition, et n’en gardait que dix : l’historique censé protéger d’une erreur ne couvrait
+que quelques secondes, et chaque sauvegarde réécrivait l’état deux fois. Les snapshots automatiques
+sont espacés d’au moins dix minutes ; l’état précédent est conservé à chaque sauvegarde dans
+`state.previous.json` (`0600`) et sert en premier à la récupération après corruption.
+
+**S-20 (corrigé)** — Le chemin d’affiche TMDB acceptait `..`. L’hôte restant fixe
+(`image.tmdb.org`), ce n’était pas exploitable ; le chemin est désormais refusé.
+
+**Couverture de la seconde passe (22 décembre 2026)** — relecture de la coque native entière
+(`NativeBridge`, schémas `analyse-app:`/`analyse-media:`, navigation de la vue web, état et snapshots,
+exports, `unzip`/`ditto`/`ffprobe`, TMDB, Trousseau, services en ligne et de mise à jour) et des
+modules JavaScript qui traitent des données externes (sous-titres, projets importés, liens, notes) ;
+ESLint sans erreur ; parcours automatisés de l’interface sans erreur d’exécution.
+
+**Dépendances** — `npm audit` : 0 vulnérabilité. React 19.3.1, Vite 8.4.5, `@vitejs/plugin-react`
+6.3.1, `@phosphor-icons/react` 2.1.10 (dernière), dépendances indirectes à jour. FFmpeg 8.1.4 reste
+la dernière version de sa branche. Aucune dépendance Swift externe.
 
 **Restent ouverts** : S-01 (notarisation, nécessite un compte Apple Developer), S-02 (isolation de
 FFmpeg et yt-dlp dans un service sandboxé — chantier d’architecture), S-06 (TOCTOU, faible).

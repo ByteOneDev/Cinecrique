@@ -317,6 +317,7 @@ do {
         .appendingPathComponent("Cinecrique-StateChecks-\(UUID().uuidString)", isDirectory: true)
     defer { try? fileManager.removeItem(at: storeDirectory) }
     let store = try AppStateStore(testDirectory: storeDirectory)
+    store.automaticSnapshotInterval = 0
     for version in 0...12 {
         try store.save(["version": version, "projects": [["id": "test", "title": "Version \(version)"]]])
     }
@@ -339,6 +340,23 @@ do {
     try store.save(["version": 13, "projects": [["id": "test", "title": "Version 13"]]])
     let prunedSnapshots = try fileManager.contentsOfDirectory(at: snapshotsDirectory, includingPropertiesForKeys: nil)
     try expect(prunedSnapshots.count == 10, "snapshot cap remains stable after recovery")
+
+    // Automatic snapshots are spaced out; the previous state is still kept for recovery.
+    let spacedDirectory = fileManager.temporaryDirectory
+        .appendingPathComponent("Cinecrique-SpacedSnapshots-\(UUID().uuidString)", isDirectory: true)
+    defer { try? fileManager.removeItem(at: spacedDirectory) }
+    let spacedStore = try AppStateStore(testDirectory: spacedDirectory)
+    for version in 0...5 {
+        try spacedStore.save(["version": version, "projects": [["id": "test", "title": "Version \(version)"]]])
+    }
+    let spacedSnapshots = try fileManager.contentsOfDirectory(
+        at: spacedDirectory.appendingPathComponent("Snapshots", isDirectory: true),
+        includingPropertiesForKeys: nil
+    )
+    try expect(spacedSnapshots.count == 1, "rapid saves create a single history snapshot")
+    try Data("{corrompu".utf8).write(to: spacedDirectory.appendingPathComponent("state.json"), options: .atomic)
+    let spacedRecovered = try spacedStore.load() as? [String: Any]
+    try expect((spacedRecovered?["version"] as? NSNumber)?.intValue == 4, "recovery uses the previous save, not an old snapshot")
 
     let restorePoint = try store.createRestorableSnapshot()
     try expect(restorePoint != nil, "explicit replacement snapshot is created")

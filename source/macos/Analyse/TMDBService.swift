@@ -74,6 +74,7 @@ final class TMDBService {
         let allowed = CharacterSet(charactersIn: "/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
         guard
             posterPath.hasPrefix("/"),
+            !posterPath.contains(".."),
             posterPath.count <= 200,
             posterPath.unicodeScalars.allSatisfy({ allowed.contains($0) }),
             let url = URL(string: "https://image.tmdb.org/t/p/w780\(posterPath)")

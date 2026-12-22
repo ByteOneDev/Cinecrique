@@ -5,9 +5,15 @@ public final class AppStateStore {
 
     private let fileManager: FileManager
     private let stateURL: URL
+    private let previousStateURL: URL
     private let snapshotsDirectoryURL: URL
     private var lastSnapshotMilliseconds = 0
     public private(set) var recoveredFromSnapshot = false
+    /// Minimum spacing between two automatic history snapshots. The state is
+    /// saved after every pause in editing: one snapshot per save kept only the
+    /// last few seconds of work in a ten-file history. The previous state is
+    /// still kept on every save, in `state.previous.json`, for crash recovery.
+    public var automaticSnapshotInterval: TimeInterval = 10 * 60
 
     public convenience init(fileManager: FileManager = .default) throws {
         let supportRoot = try fileManager.url(
@@ -30,6 +36,7 @@ public final class AppStateStore {
     private init(directory: URL, legacyDirectory: URL?, fileManager: FileManager) throws {
         self.fileManager = fileManager
         stateURL = directory.appendingPathComponent("state.json")
+        previousStateURL = directory.appendingPathComponent("state.previous.json")
         snapshotsDirectoryURL = directory.appendingPathComponent("Snapshots", isDirectory: true)
 
         try ensurePrivateDirectory(directory, withIntermediateDirectories: true)
@@ -61,7 +68,9 @@ public final class AppStateStore {
             return try loadState(at: stateURL)
         } catch {
             try preserveCorruptState()
-            guard let recovered = try latestValidSnapshot() else { throw error }
+            var candidate = try? loadState(at: previousStateURL)
+            if candidate == nil { candidate = try latestValidSnapshot() }
+            guard let recovered = candidate else { throw error }
             let data = try JSONSerialization.data(withJSONObject: recovered, options: [.prettyPrinted, .sortedKeys])
             try data.write(to: stateURL, options: .atomic)
             try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stateURL.path)
@@ -121,7 +130,21 @@ public final class AppStateStore {
         let currentData = try Data(contentsOf: stateURL)
         guard currentData != nextData else { return }
 
+        try currentData.write(to: previousStateURL, options: .atomic)
+        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: previousStateURL.path)
+
+        let now = Int(Date().timeIntervalSince1970 * 1_000)
+        if let newest = try snapshotURLsNewestFirst().first.flatMap(Self.snapshotMilliseconds),
+           Double(now - newest) < automaticSnapshotInterval * 1_000 {
+            return
+        }
         _ = try writeSnapshot(currentData)
+    }
+
+    private static func snapshotMilliseconds(_ url: URL) -> Int? {
+        let parts = url.deletingPathExtension().lastPathComponent.split(separator: "-")
+        guard parts.count >= 2, parts[0] == "snapshot" else { return nil }
+        return Int(parts[1])
     }
 
     private func writeSnapshot(_ data: Data) throws -> URL {

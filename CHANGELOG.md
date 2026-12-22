@@ -66,11 +66,16 @@ ligne, relie les plans au scénario et aux notes, et se met à jour tout seul.
 
 ### Dépendances
 
-- React 19.3.1, Vite 8.4.3, `@vitejs/plugin-react` 6.3.1 ; cible de compilation Safari 16 pour
+- React 19.3.1, Vite 8.4.5, `@vitejs/plugin-react` 6.3.1 ; cible de compilation Safari 16 pour
   rester compatible avec macOS 13.
 
 ### Corrigé
 
+- **Historique de sauvegarde réellement utile.** Un snapshot était écrit à chaque sauvegarde
+  automatique (après chaque pause d’édition) et seuls dix étaient gardés : l’historique ne couvrait que
+  les dernières secondes de travail. Les snapshots sont désormais espacés d’au moins dix minutes, et
+  l’état précédent est gardé à part, dans `state.previous.json`, pour la récupération après corruption.
+- Le chemin d’une affiche TMDB ne peut plus contenir `..`.
 - « Lier un plan » et « Insérer un plan » utilisaient la position du curseur du projet précédent.
 - Un plan inséré depuis l’emplacement vide au-dessus d’un autre plan arrivait après lui.
 - Les plans intégrés n’étaient pas reconnus dans des notes aux fins de ligne Windows.
