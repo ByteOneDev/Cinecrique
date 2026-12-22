@@ -4,8 +4,9 @@
 
 | Version | Correctifs de sécurité |
 |---------|------------------------|
-| 1.1.x   | Oui                    |
-| 1.0.x   | Non — mettez à jour vers 1.1.x |
+| 1.2.x   | Oui                    |
+| 1.1.x   | Non — mettez à jour vers 1.2.x |
+| 1.0.x   | Non — mettez à jour vers 1.2.x |
 
 ## Signaler une vulnérabilité
 
@@ -55,13 +56,26 @@ d’installer :
 
 1. Les binaires publiés sont signés en ad hoc et **non notarisés** tant qu’un
    certificat Developer ID n’est pas disponible. Vérifiez systématiquement
-   l’empreinte SHA-256 fournie avec le DMG.
+   l’empreinte SHA-256 fournie avec le DMG. Les mises à jour automatiques sont,
+   elles, authentifiées par une signature Ed25519 dès que la clé de publication
+   est configurée.
 2. L’application n’est pas confinée par l’App Sandbox : elle dispose des droits
    du compte utilisateur qui la lance.
 
 ## Confidentialité
 
 Cinécrique fonctionne hors ligne. Aucun média, aucune note et aucune donnée
-d’analyse ne quitte la machine. La seule requête réseau possible est
-l’enrichissement TMDB, déclenché explicitement par l’utilisateur, qui ne
-transmet qu’un titre et une langue.
+d’analyse ne quitte la machine. L’interface elle-même ne peut émettre aucune
+requête (`connect-src 'none'`). Les seules requêtes réseau sont faites par la
+coque macOS :
+
+- l’enrichissement TMDB, déclenché par l’utilisateur, qui ne transmet qu’un
+  titre et une langue ;
+- l’import d’une vidéo en ligne, déclenché par l’utilisateur : yt-dlp contacte
+  la page indiquée (et lit les cookies du navigateur choisi seulement si
+  l’utilisateur l’a demandé) ;
+- l’installation ou la mise à jour du moteur yt-dlp, à la demande, depuis
+  `github.com/yt-dlp/yt-dlp` ;
+- la vérification quotidienne des mises à jour auprès de
+  `github.com/ByteOneDev/Cinecrique` et `api.github.com`, désactivable sur
+  l’accueil ; elle ne transmet que le nom et la version de l’application.

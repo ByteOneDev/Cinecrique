@@ -37,6 +37,7 @@ test("keeps proxy paths at runtime but strips them from persisted projects", () 
   };
   assert.equal(mediaRenderPath(project), "/Cache/playback.mp4");
   assert.deepEqual(withoutMediaRuntime(project), { id: "film", path: "/Films/source.mkv" });
+  assert.equal(Object.hasOwn(withoutMediaRuntime({ ...project, mediaUnconfirmed: true }), "mediaUnconfirmed"), false);
 });
 
 test("parses SRT cues with millisecond commas", () => {

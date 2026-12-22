@@ -46,7 +46,7 @@ Les artefacts générés se trouvent dans `dist/` : application, ZIP, DMG, check
 - annotations image sélectionnables, déplaçables et supprimables : note, flèche, rectangle et point numéroté ;
 - scénario Fountain et notes Markdown, avec suggestion visible et validation par `Tab` ;
 - dispositions Montage, Écriture et Image, plus séparateur redimensionnable ;
-- bibliothèque de projets repliable, sauvegarde automatique et dix snapshots locaux ;
+- sauvegarde automatique, copie de l’état précédent et dix snapshots locaux espacés d’au moins dix minutes ;
 - détection et reliaison des médias déplacés sans perte de l’analyse ;
 - export sélectif du scénario, de l’analyse, des repères, des sous-titres, des métadonnées, de la vidéo et des images annotées ;
 - studio d’extraits en second mode : points A/B au timecode exact, extraits MP4 ou GIF, images fixes PNG ou JPEG, panier d’extraits et filigrane de citation désactivable ;
@@ -97,7 +97,7 @@ Les projets sont enregistrés dans :
 ~/Library/Application Support/Cinecrique/state.json
 ```
 
-Les snapshots sont conservés dans `~/Library/Application Support/Cinecrique/Snapshots`. Si la sauvegarde principale est corrompue, le dernier snapshot valide est restauré et le fichier fautif est conservé pour diagnostic.
+Les snapshots sont conservés dans `~/Library/Application Support/Cinecrique/Snapshots`, au plus un toutes les dix minutes, dix au total. L’état qui précède chaque sauvegarde est gardé dans `state.previous.json`. Si la sauvegarde principale est corrompue, cet état précédent est restauré (à défaut, le dernier snapshot valide) et le fichier fautif est conservé pour diagnostic.
 
 Les proxies de lecture sont conservés dans `~/Library/Application Support/Cinecrique/Media Proxies`. Ils peuvent être supprimés et régénérés depuis le panneau Métadonnées. Le fichier original reste la référence des projets et des exports vidéo.
 

@@ -7,7 +7,7 @@
 // pour la comparaison d’images. Le temps `t` sert seulement de secours si le
 // repère a été supprimé.
 
-const PLAN_EMBED_LINE = /^!\[([^\]\n]*)\]\(cinecrique:plan\/([A-Za-z0-9._~-]{1,128})(?:\?t=(\d{1,7}(?:\.\d{1,6})?))?\)[ \t]*$/;
+const PLAN_EMBED_LINE = /^!\[([^\]\n]*)\]\(cinecrique:plan\/([A-Za-z0-9._~-]{1,128})(?:\?t=(\d{1,7}(?:\.\d{1,6})?))?\)[ \t]*\r?$/;
 const PLAN_EMBED_ID = /^[A-Za-z0-9._~-]{1,128}$/;
 
 export function planEmbedIdentifier(markerId) {

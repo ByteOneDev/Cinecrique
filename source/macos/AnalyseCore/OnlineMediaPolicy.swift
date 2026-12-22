@@ -79,15 +79,26 @@ public enum OnlineMediaPolicy {
     }
 
     public static func isLocalHost(_ rawHost: String) -> Bool {
-        let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") || host.hasSuffix(".internal") {
+        var host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        while host.hasSuffix(".") { host.removeLast() }
+        if host.isEmpty || host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") || host.hasSuffix(".internal") {
             return true
         }
+        if host.hasPrefix("::ffff:") {
+            let mapped = String(host.dropFirst("::ffff:".count))
+            return mapped.contains(".") ? isLocalHost(mapped) : true
+        }
         if host.contains(":") {
-            return host == "::1" || host.hasPrefix("fc") || host.hasPrefix("fd") || host.hasPrefix("fe80")
+            return host == "::" || host == "::1" || host.hasPrefix("fc") || host.hasPrefix("fd") || host.hasPrefix("fe80")
         }
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return false }
+        // Short (127.1), decimal (2130706433) or hexadecimal (0x7f.1) IPv4 forms are
+        // resolved by the network stack: refuse any numeric host that is not a plain quad.
+        let looksNumeric = parts.allSatisfy { part in
+            !part.isEmpty && (part.allSatisfy(\.isNumber) || part.hasPrefix("0x"))
+        }
+        if looksNumeric && parts.count != 4 { return true }
+        guard parts.count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return looksNumeric }
         let octets = parts.compactMap { Int($0) }
         guard octets.count == 4, octets.allSatisfy({ (0...255).contains($0) }) else { return true }
         switch (octets[0], octets[1]) {

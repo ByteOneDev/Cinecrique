@@ -16,7 +16,7 @@ test("accepts public web pages, with or without a scheme", () => {
 });
 
 test("rejects local, private, credentialed and non-web addresses", () => {
-  for (const value of ["", "file:///etc/passwd", "javascript:alert(1)", "ftp://a.b/c", "http://localhost/x", "http://192.168.1.4/v", "http://127.0.0.1/", "https://user:pw@site.com/v", "https://a b.com", "notaurl", `https://a.com/${"x".repeat(2_100)}`]) {
+  for (const value of ["http://127.1:8080/", "http://localhost./admin", "http://2130706433/", "http://[::ffff:127.0.0.1]/", "", "file:///etc/passwd", "javascript:alert(1)", "ftp://a.b/c", "http://localhost/x", "http://192.168.1.4/v", "http://127.0.0.1/", "https://user:pw@site.com/v", "https://a b.com", "notaurl", `https://a.com/${"x".repeat(2_100)}`]) {
     assert.equal(normalizeOnlineURL(value), "", value);
   }
 });

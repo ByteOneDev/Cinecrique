@@ -317,6 +317,7 @@ do {
         .appendingPathComponent("Cinecrique-StateChecks-\(UUID().uuidString)", isDirectory: true)
     defer { try? fileManager.removeItem(at: storeDirectory) }
     let store = try AppStateStore(testDirectory: storeDirectory)
+    store.automaticSnapshotInterval = 0
     for version in 0...12 {
         try store.save(["version": version, "projects": [["id": "test", "title": "Version \(version)"]]])
     }
@@ -339,6 +340,23 @@ do {
     try store.save(["version": 13, "projects": [["id": "test", "title": "Version 13"]]])
     let prunedSnapshots = try fileManager.contentsOfDirectory(at: snapshotsDirectory, includingPropertiesForKeys: nil)
     try expect(prunedSnapshots.count == 10, "snapshot cap remains stable after recovery")
+
+    // Automatic snapshots are spaced out; the previous state is still kept for recovery.
+    let spacedDirectory = fileManager.temporaryDirectory
+        .appendingPathComponent("Cinecrique-SpacedSnapshots-\(UUID().uuidString)", isDirectory: true)
+    defer { try? fileManager.removeItem(at: spacedDirectory) }
+    let spacedStore = try AppStateStore(testDirectory: spacedDirectory)
+    for version in 0...5 {
+        try spacedStore.save(["version": version, "projects": [["id": "test", "title": "Version \(version)"]]])
+    }
+    let spacedSnapshots = try fileManager.contentsOfDirectory(
+        at: spacedDirectory.appendingPathComponent("Snapshots", isDirectory: true),
+        includingPropertiesForKeys: nil
+    )
+    try expect(spacedSnapshots.count == 1, "rapid saves create a single history snapshot")
+    try Data("{corrompu".utf8).write(to: spacedDirectory.appendingPathComponent("state.json"), options: .atomic)
+    let spacedRecovered = try spacedStore.load() as? [String: Any]
+    try expect((spacedRecovered?["version"] as? NSNumber)?.intValue == 4, "recovery uses the previous save, not an old snapshot")
 
     let restorePoint = try store.createRestorableSnapshot()
     try expect(restorePoint != nil, "explicit replacement snapshot is created")
@@ -655,7 +673,8 @@ do {
     // Online import: only public web pages reach yt-dlp, always after `--`.
     try expect(OnlineMediaPolicy.validatedPageURL("https://www.youtube.com/watch?v=abc") != nil, "YouTube page accepted")
     try expect(OnlineMediaPolicy.validatedPageURL("https://archive.org/details/film") != nil, "Internet Archive page accepted")
-    for rejected in ["file:///etc/passwd", "http://localhost:8080/v", "http://192.168.1.2/v", "http://10.0.0.1/", "https://user:pw@site.com/v", "-o /tmp/x", "ftp://a.b/c", "https://a b.com"] {
+    try expect(OnlineMediaPolicy.validatedPageURL("http://93.184.215.14/video") != nil, "public IPv4 page accepted")
+    for rejected in ["http://127.1:8080/", "http://localhost./admin", "http://2130706433/", "http://0x7f.0.0.1/", "http://[::ffff:127.0.0.1]/", "file:///etc/passwd", "http://localhost:8080/v", "http://192.168.1.2/v", "http://10.0.0.1/", "https://user:pw@site.com/v", "-o /tmp/x", "ftp://a.b/c", "https://a b.com"] {
         try expect(OnlineMediaPolicy.validatedPageURL(rejected) == nil, "online URL rejected: \(rejected)")
     }
     let onlineRequest = try OnlineMediaPolicy.request(
@@ -691,6 +710,16 @@ do {
         "yt-dlp checksum read from the release sums"
     )
     try expect(OnlineMediaPolicy.readableError(from: "WARNING: x\nERROR: [generic] Unsupported URL: https://a") == "Aucune vidéo reconnue sur cette page.", "readable engine errors")
+
+    // Approved media (S-04): only absolute, bounded paths, deduplicated, most recent kept.
+    let approvedData = try ApprovedMediaPolicy.encode(["/Users/a/film.mkv", "relative.mp4", "/Users/a/b\u{0}.mov"])
+    try expect(ApprovedMediaPolicy.decode(approvedData) == ["/Users/a/film.mkv"], "approved media list keeps only safe absolute paths")
+    try expect(ApprovedMediaPolicy.decode(Data("{\"version\":2,\"paths\":[\"/x.mp4\"]}".utf8)).isEmpty, "unknown approved-media format rejected")
+    let reordered = ApprovedMediaPolicy.appending("/a.mp4", to: ["/a.mp4", "/b.mp4"])
+    try expect(reordered == ["/b.mp4", "/a.mp4"], "re-approved media moves to the most recent position")
+    var crowded: [String] = []
+    for index in 0..<(ApprovedMediaPolicy.maximumEntries + 3) { crowded = ApprovedMediaPolicy.appending("/m\(index).mp4", to: crowded) }
+    try expect(crowded.count == ApprovedMediaPolicy.maximumEntries && crowded.first == "/m3.mp4", "approved media list is bounded")
 
     // Updates: versions, manifest validation and Ed25519 compatibility with the release script.
     try expect(UpdatePolicy.compareVersions("1.10.0", "1.9.9") == 1, "numeric version comparison")
